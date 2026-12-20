@@ -67,15 +67,13 @@ label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px}input,selec
 <div id="login" class="login">
   <div class="login-card">
     <div class="logo"><div class="logo-mark">+</div><div><h1>EMS Supply Inventory</h1><span>Emergency Medical Services</span></div></div>
-    <label>Username</label><input id="username" autocomplete="username">
-    <label>Password</label><input id="password" type="password" autocomplete="current-password">
+    <label for="pin">4-digit PIN</label><input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="off">
     <button id="loginButton" class="primary" onclick="login()">Sign In</button>
     <button id="createAccountButton" onclick="toggleRegistration()">First time? Create Account</button>
     <div id="registration" class="hidden">
       <label for="newName">Full name</label><input id="newName" autocomplete="name">
-      <label for="newUsername">Choose a username</label><input id="newUsername" autocomplete="username">
-      <label for="newPassword">Choose a password (at least 8 characters)</label><input id="newPassword" type="password" autocomplete="new-password">
-      <label for="confirmPassword">Confirm password</label><input id="confirmPassword" type="password" autocomplete="new-password">
+      <label for="newPin">Choose a 4-digit PIN</label><input id="newPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password">
+      <label for="confirmPin">Confirm PIN</label><input id="confirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password">
       <button id="registerButton" class="primary" onclick="registerAccount()">Create My Account</button>
     </div>
     <div id="authHint" class="demo"></div>
@@ -119,13 +117,13 @@ label{display:block;font-size:13px;font-weight:700;margin:14px 0 7px}input,selec
     </section>
 
     <section id="account" class="page hidden">
-      <form class="card" style="max-width:520px" onsubmit="event.preventDefault();void changePassword()">
-        <h3>Change Password</h3>
-        <p class="muted">Enter your current password and choose a new password of at least 8 characters. A connection is required.</p>
-        <label for="accountCurrentPassword">Current password</label><input id="accountCurrentPassword" type="password" autocomplete="current-password" required>
-        <label for="accountNewPassword">New password</label><input id="accountNewPassword" type="password" autocomplete="new-password" minlength="8" required>
-        <label for="accountConfirmPassword">Confirm new password</label><input id="accountConfirmPassword" type="password" autocomplete="new-password" minlength="8" required>
-        <button id="changePasswordButton" class="primary" type="submit">Update Password</button>
+      <form class="card" style="max-width:520px" onsubmit="event.preventDefault();void changePin()">
+        <h3>Change PIN</h3>
+        <p class="muted">Enter your current PIN and choose a new 4-digit PIN. A connection is required.</p>
+        <label for="accountCurrentPin">Current PIN</label><input id="accountCurrentPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="current-password" required>
+        <label for="accountNewPin">New PIN</label><input id="accountNewPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>
+        <label for="accountConfirmPin">Confirm new PIN</label><input id="accountConfirmPin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" autocomplete="new-password" required>
+        <button id="changePinButton" class="primary" type="submit">Update PIN</button>
         <p id="accountHint" class="muted" role="status" aria-live="polite"></p>
       </form>
     </section>
@@ -279,25 +277,21 @@ async function registerAccount(){
   if(registrationInProgress || loginInProgress) return;
   const hint=document.getElementById("authHint");
   const name=document.getElementById("newName").value.trim();
-  const username=document.getElementById("newUsername").value.trim();
-  const password=document.getElementById("newPassword").value;
-  if(!name || !/^[A-Za-z0-9._-]{3,40}$/.test(username)){
-    hint.textContent="Enter your name and a username of 3–40 letters, numbers, dots, underscores, or hyphens.";return;
-  }
-  if(password.length<8){hint.textContent="Choose a password with at least 8 characters.";return;}
-  if(password!==document.getElementById("confirmPassword").value){hint.textContent="Passwords do not match.";return;}
+  const pin=document.getElementById("newPin").value;
+  if(!name){hint.textContent="Enter your name.";return;}
+  if(!/^\d{4}$/.test(pin)){hint.textContent="Choose a 4-digit PIN.";return;}
+  if(pin!==document.getElementById("confirmPin").value){hint.textContent="PINs do not match.";return;}
   registrationInProgress=true;
   document.getElementById("registerButton").disabled=true;
   document.getElementById("loginButton").disabled=true;
   hint.textContent="Creating your account...";
   try{
-    await gsRequest("registerUser",{name,username,password});
-    document.getElementById("username").value=username;
-    document.getElementById("password").value="";
-    for(const id of ["newName","newUsername","newPassword","confirmPassword"]) document.getElementById(id).value="";
+    await gsRequest("registerUser",{name,pin});
+    document.getElementById("pin").value=pin;
+    for(const id of ["newName","newPin","confirmPin"]) document.getElementById(id).value="";
     document.getElementById("registration").classList.add("hidden");
-    hint.textContent="Account created. Enter your chosen password above and select Sign In.";
-    document.getElementById("password").focus();
+    hint.textContent="Account created. Select Sign In with your PIN.";
+    document.getElementById("pin").focus();
   }catch(err){hint.textContent="Could not create account. "+err.message;}
   finally{
     registrationInProgress=false;
@@ -305,19 +299,16 @@ async function registerAccount(){
     document.getElementById("loginButton").disabled=false;
   }
 }
-document.getElementById("authHint").textContent="Sign in with your Google Sheets username and password.";
-for(const id of ["username","password"]){
-  document.getElementById(id).addEventListener("keydown",event=>{
-    if(event.key==="Enter"){event.preventDefault();void login();}
-  });
-}
+document.getElementById("authHint").textContent="Sign in with your 4-digit PIN.";
+document.getElementById("pin").addEventListener("keydown",event=>{
+  if(event.key==="Enter"){event.preventDefault();void login();}
+});
 async function login(){
   if(loginInProgress || registrationInProgress) return;
   const button=document.getElementById("loginButton");
   const hint=document.getElementById("authHint");
-  const username=document.getElementById("username").value.trim();
-  const password=document.getElementById("password").value;
-  if(!username || !password){hint.textContent="Enter your database username and password.";return;}
+  const pin=document.getElementById("pin").value;
+  if(!/^\d{4}$/.test(pin)){hint.textContent="Enter your 4-digit PIN.";return;}
   loginInProgress=true;
   button.disabled=true;
   button.textContent="Signing In...";
@@ -328,24 +319,25 @@ async function login(){
     const data=await gsRequest("getData");
     if(!Array.isArray(data.users)) throw new Error("Apps Script did not return the Users tab.");
     if(!data.users.length){hint.textContent="No accounts are configured in the database. Contact your administrator.";return;}
-    const match=data.users.find(user=>
-      String(user.username??"").trim().toLowerCase()===username.toLowerCase() &&
-      user.password!=null && String(user.password)===password &&
-      String(user.status??"").trim().toLowerCase()==="active"
-    );
-    if(!match){hint.textContent="Invalid username or password, or account is inactive.";return;}
+    const matches=data.users.filter(user=>String(user.pin??"")===pin);
+    const match=matches.length===1 && String(matches[0].status??"").trim().toLowerCase()==="active"?matches[0]:null;
+    if(!match){hint.textContent="Invalid PIN, duplicate PIN, or inactive account.";return;}
+    if(pending.users && users.some(user=>user.pin==null && (user.username!=null || user.password!=null))){
+      delete pending.users;
+      users=data.users;
+    }
     applyServerData(data);
     currentSessionUser=match;
     persistCache();
-    document.getElementById("password").value="";
-    document.getElementById("currentUser").textContent=(match.name||match.username)+" · "+match.role;
+    document.getElementById("pin").value="";
+    document.getElementById("currentUser").textContent=(match.name||"User")+" · "+match.role;
     document.getElementById("login").classList.add("hidden");
     document.getElementById("app").classList.remove("hidden");
     loadGoogleSheetsSettingsUI();
     applyRolePermissions();
     showPage("dashboard");
     renderAll();renderInventory();
-    hint.textContent="Sign in with your Google Sheets username and password.";
+    hint.textContent="Sign in with your 4-digit PIN.";
     setSyncStatus("Database account verified. Inventory loaded from device cache and Google Sheets.");
     if(gsSettings.enabled) void syncFromGoogleSheets(true);
   }catch(err){
@@ -528,42 +520,42 @@ function applyRolePermissions(){
   if(adminNav) adminNav.classList.toggle("hidden",!isAdmin());
 }
 
-function clearAccountPasswords(){
-  for(const id of ["accountCurrentPassword","accountNewPassword","accountConfirmPassword"]) document.getElementById(id).value="";
+function clearAccountPins(){
+  for(const id of ["accountCurrentPin","accountNewPin","accountConfirmPin"]) document.getElementById(id).value="";
 }
-let passwordChangeInProgress=false;
-async function changePassword(){
-  if(passwordChangeInProgress || !currentSessionUser) return;
+let pinChangeInProgress=false;
+async function changePin(){
+  if(pinChangeInProgress || !currentSessionUser) return;
   const hint=document.getElementById("accountHint");
-  const button=document.getElementById("changePasswordButton");
-  const currentPassword=document.getElementById("accountCurrentPassword").value;
-  const newPassword=document.getElementById("accountNewPassword").value;
-  if(!currentPassword){hint.textContent="Enter your current password.";return;}
-  if(newPassword.length<8){hint.textContent="Choose a password with at least 8 characters.";return;}
-  if(newPassword!==document.getElementById("accountConfirmPassword").value){hint.textContent="Passwords do not match.";return;}
+  const button=document.getElementById("changePinButton");
+  const currentPin=document.getElementById("accountCurrentPin").value;
+  const newPin=document.getElementById("accountNewPin").value;
+  if(!/^\d{4}$/.test(currentPin)){hint.textContent="Enter your current 4-digit PIN.";return;}
+  if(!/^\d{4}$/.test(newPin)){hint.textContent="Choose a new 4-digit PIN.";return;}
+  if(newPin!==document.getElementById("accountConfirmPin").value){hint.textContent="PINs do not match.";return;}
   const session=currentSessionUser;
-  passwordChangeInProgress=true;
+  pinChangeInProgress=true;
   button.disabled=true;
-  hint.textContent="Updating password...";
+  hint.textContent="Updating PIN...";
   try{
-    await gsRequest("changePassword",{username:session.username,currentPassword,newPassword});
+    await gsRequest("changePin",{currentPin,newPin});
     if(currentSessionUser===session){
-      session.password=newPassword;
+      session.pin=newPin;
       for(const user of users){
-        if(String(user.username??"").trim().toLowerCase()===String(session.username).trim().toLowerCase()) user.password=newPassword;
+        if(String(user.pin??"")===currentPin) user.pin=newPin;
       }
       persistCache();
-      hint.textContent="Password updated. Use your new password next time you sign in.";
+      hint.textContent="PIN updated. Use your new PIN next time you sign in.";
     }
   }catch(err){
-    if(currentSessionUser===session) hint.textContent="Unable to update password. "+err.message;
+    if(currentSessionUser===session) hint.textContent="Unable to update PIN. "+err.message;
   }finally{
-    clearAccountPasswords();
-    passwordChangeInProgress=false;
+    clearAccountPins();
+    pinChangeInProgress=false;
     button.disabled=false;
   }
 }
-function logout(){stopScanner();clearAccountPasswords();document.getElementById("accountHint").textContent="";currentSessionUser=null;document.getElementById("app").classList.add("hidden");document.getElementById("login").classList.remove("hidden")}
+function logout(){stopScanner();clearAccountPins();document.getElementById("accountHint").textContent="";currentSessionUser=null;document.getElementById("app").classList.add("hidden");document.getElementById("login").classList.remove("hidden")}
 function showPage(page){if(page==="settings"&&!isAdmin()){toast("Administrator access required");return;}document.querySelectorAll(".page").forEach(p=>p.classList.add("hidden"));document.getElementById(page).classList.remove("hidden");document.querySelectorAll(".nav button").forEach(b=>b.classList.toggle("active",b.dataset.page===page));document.getElementById("pageTitle").textContent=page==="settings"?"Admin Settings":page[0].toUpperCase()+page.slice(1);if(page==="inventory")renderInventory();if(page==="settings"){renderUsers();loadGoogleSheetsSettingsUI()}}
 function renderAll(){document.getElementById("totalItems").textContent=inventory.length;document.getElementById("totalUnits").textContent=inventory.reduce((a,i)=>a+i.qty,0);document.getElementById("lowCount").textContent=inventory.filter(i=>i.qty<=i.par).length;document.getElementById("userCount").textContent=users.length;document.getElementById("frequent").innerHTML=[...inventory].sort((a,b)=>b.used-a.used).slice(0,5).map(i=>`<div class="item"><span>${i.name}<br><small class="muted">${i.used} uses</small></span><b>${i.qty}</b></div>`).join("");let low=inventory.filter(i=>i.qty<=i.par).sort((a,b)=>a.qty-b.qty);document.getElementById("lowStock").innerHTML=low.length?low.map(i=>`<div class="item"><span>${i.name}<br><small class="muted">Par ${i.par}</small></span><span class="badge low">${i.qty} left</span></div>`).join(""):`<p class="muted">No low-stock items.</p>`}
 function renderInventory(){
@@ -634,8 +626,8 @@ async function updateItemCategory(index,value){
 }
 async function adjust(index){if(!isAdmin()){toast("Administrator access required");return;}let v=prompt(`New quantity for ${inventory[index].name}:`,inventory[index].qty);if(v!==null&&!isNaN(v)&&v>=0){inventory[index].qty=Number(v);renderAll();renderInventory();await saveInventoryToDatabase();toast("Inventory updated")}}
 async function addItem(){if(!isAdmin()){toast("Administrator access required");return;}let name=prompt("Item name:");if(!name)return;let cat=prompt("Category:","General")||"General";let qty=Number(prompt("Starting quantity:","0"))||0;let par=Number(prompt("Par level:","5"))||5;let maxBarcode=inventory.reduce((m,i)=>Math.max(m,parseInt(String(i.barcode||"").replace(/\D/g,""))||100000),100000);let num=maxBarcode+1;inventory.push({name,cat,loc:"Supply Room",qty,par,used:0,barcode:"EMS-"+num});renderAll();renderInventory();await saveInventoryToDatabase();toast("Item added and barcode assigned")}
-async function addUser(){if(!isAdmin()){toast("Administrator access required");return;}let name=prompt("User name:");if(!name)return;let username=(prompt("Username:",name.toLowerCase().replace(/\s+/g,""))||"").trim();if(!username)return;let password=prompt("Temporary password:")||"";if(password.length<8){alert("Password must be at least 8 characters.");return;}let admin=confirm("Make this user an Administrator?");users.push({name,username,password,role:admin?"Administrator":"Inventory User",status:"Active"});renderUsers();renderAll();await saveUsersToDatabase();toast("User added")}
-function renderUsers(){document.getElementById("users").innerHTML=users.map((u,i)=>`<div class="item"><span><b>${u.name}</b><br><small class="muted">${u.username||""} · ${u.role}</small></span><span><span class="badge good">${u.status}</span> <button class="danger" onclick="removeUser(${i})">Remove</button></span></div>`).join("")}
+async function addUser(){if(!isAdmin()){toast("Administrator access required");return;}let name=prompt("User name:");if(!name)return;let pin=(prompt("4-digit PIN:")||"").trim();if(!/^\d{4}$/.test(pin)){alert("PIN must be exactly 4 digits.");return;}if(users.some(user=>String(user.pin??"")===pin)){alert("That PIN is already assigned.");return;}let admin=confirm("Make this user an Administrator?");users.push({name,pin,role:admin?"Administrator":"Inventory User",status:"Active"});renderUsers();renderAll();await saveUsersToDatabase();toast("User added")}
+function renderUsers(){document.getElementById("users").innerHTML=users.map((u,i)=>`<div class="item"><span><b>${escapeHtml(u.name)}</b><br><small class="muted">${u.pin?"PIN set":"PIN required"} · ${escapeHtml(u.role)}</small></span><span><span class="badge good">${escapeHtml(u.status)}</span> <button class="danger" onclick="removeUser(${i})">Remove</button></span></div>`).join("")}
 async function removeUser(i){if(!isAdmin()){toast("Administrator access required");return;}if(confirm("Remove this user?")){users.splice(i,1);renderUsers();renderAll();await saveUsersToDatabase();toast("User removed")}}
 
 async function openScanner(){

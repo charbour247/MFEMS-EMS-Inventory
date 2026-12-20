@@ -50,10 +50,10 @@ also be used.
 
 ## First Login
 
-On first use, sign in with an existing username and password from the
+On first use, sign in with an existing unique 4-digit PIN from the
 Google Sheets Users tab. Every sign-in checks the current database and
-requires an active account and an internet connection. The login screen
-does not create accounts; configure the first administrator in the Users tab.
+requires an active account and an internet connection. Configure the
+first administrator in the Users tab.
 
 ## Google Sheets Database Setup
 
@@ -77,7 +77,11 @@ Columns:
 
 Columns:
 
-`name | username | password | role | status`
+`name | pin | role | status`
+
+Format PIN cells as plain text to preserve leading zeroes. Existing
+accounts must be assigned unique 4-digit PINs before deploying the PIN
+login; usernames and passwords are not converted automatically.
 
 ## 2. Configure Google Apps Script
 
