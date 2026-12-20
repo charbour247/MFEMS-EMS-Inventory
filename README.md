@@ -29,15 +29,19 @@ Localhost has separate browser storage from the previous file URL and the hosted
 
 The backend source is `EMS_Inventory_Google_Apps_Script.gs`. Copy it into the spreadsheet's Apps Script project, then use **Deploy > Manage deployments > Edit > New version > Deploy** to update the existing web app. Saving the editor alone does not update the deployed version. The app's configured `/exec` URL must match the active deployment.
 
-The backend normalizes header capitalization and surrounding spaces and reports missing tabs or account columns. Users are read as displayed text; inventory quantities remain numeric. Format manually edited username and password cells as **Plain text** before entering them. If Sheets already removed leading zeros, re-enter the intended value; the script cannot recover lost characters. Password text and capitalization remain exact, and account status must be `Active`.
+The backend normalizes header capitalization and surrounding spaces and reports missing tabs or account columns. User PINs are read as displayed text; inventory quantities remain numeric. Format manually edited PIN cells as **Plain text** so leading zeroes are preserved. Account status must be `Active`, and every account must have a unique 4-digit PIN.
+
+### Migrate existing accounts to PINs
+
+Before deploying the PIN-based app, update the Users tab headers to `name`, `pin`, `role`, and `status`. Assign every existing user a different 4-digit PIN in the new `pin` column, formatting it as **Plain text** first to preserve leading zeroes. Keep each user's name, role, and active/inactive status. The app does not convert old usernames or passwords automatically; accounts without a valid PIN cannot sign in. Do not leave the old app running after changing the sheet schema.
 
 Run backend regression checks with `node tests/backend-regression.js`. A deployment returning HTTP 404 must be repaired in Apps Script; spreadsheet parsing changes cannot fix an unavailable deployment.
 
-First-time users select **First time? Create Account** on the login screen, enter their name, choose a unique username and a password of at least 8 characters, and confirm the password. New accounts are saved in the Google Sheets Users tab as active **Inventory User** accounts. They can then sign in from any device with their chosen credentials. Usernames use 3–40 letters, numbers, dots, underscores, or hyphens and are checked case-insensitively for duplicates. Registration requires a connection and an existing Users tab with the required headers.
+First-time users select **First time? Create Account** on the login screen, enter their name, choose a unique 4-digit PIN, and confirm it. New accounts are saved in the Google Sheets Users tab as active **Inventory User** accounts. They can then sign in from any device with their PIN. Registration requires a connection and an existing Users tab with the required headers.
 
-Deploy the updated `EMS_Inventory_Google_Apps_Script.gs` as a new version of your existing Apps Script web app and publish the updated `index.html` to enable registration. Keep the existing deployment URL. Until the backend is updated, account creation will report "Unknown action".
+Deploy the updated `EMS_Inventory_Google_Apps_Script.gs` as a new version of your existing Apps Script web app and publish the updated `index.html`. Keep the existing deployment URL. Until the backend is updated, PIN registration and changes will fail.
 
-Every sign-in still reads current accounts from the Users tab (`name`, `username`, `password`, `role`, `status`) and requires an `Active` account and a working connection. Passwords remain case-sensitive. Self-registration never grants administrator access; administrators must configure the first administrator account in the Users tab. Cached credentials do not authorize sign-in. Registration uses the prototype's existing credential storage; it does not add secure server-side authentication.
+Every sign-in checks the current Users tab (`name`, `pin`, `role`, `status`) and requires one unique PIN on an `Active` account and a working connection. PINs can be changed in **My Account**; changes require a connection and are saved to Google Sheets. Self-registration never grants administrator access; configure the first administrator account in the Users tab. Cached account data does not authorize sign-in.
 
 The app displays locally cached inventory immediately after sign-in, then refreshes it from the existing Apps Script endpoint. Inventory and user changes are saved to a device cache before uploading. Failed uploads remain pending across page reloads and retry on sign-in, reconnect, window focus, or every 60 seconds while the app is visible. The Sync button also starts a retry and refresh. A status message shows whether data is synced or waiting.
 
@@ -66,8 +70,6 @@ The backend checks for alerts immediately after each successful inventory save, 
 
 ## Security notice
 
-Signed-in users can open **My Account** to change their own password by entering their current password and confirming a new password of at least 8 characters. Changes require a connection and are confirmed only after Google Sheets saves them. The backend verifies the current password and active account and updates only that account's password cell.
+Signed-in users can open **My Account** to change their own PIN by entering their current PIN and confirming a new 4-digit PIN. PINs must be unique. Changes require a connection and are confirmed only after Google Sheets saves them.
 
-To enable password changes, copy the updated `EMS_Inventory_Google_Apps_Script.gs` into the spreadsheet's Apps Script project and deploy a **New version** of the existing web app, keeping its deployment URL. Publish the updated `index.html` as well. An older backend reports "Unknown action" until redeployed.
-
-This is a client-side prototype. Account data is stored in the browser, where a technically capable user can inspect it. GitHub Pages cannot provide secure authentication. Do not store sensitive operational data without adding a secure backend and proper access controls.
+This is a client-side prototype. A 4-digit PIN has only 10,000 possible values and is not strong authentication. Account data, including PINs, is available in the browser and Google Sheet. GitHub Pages cannot provide secure authentication. Do not store sensitive operational data without adding a secure backend and proper access controls.

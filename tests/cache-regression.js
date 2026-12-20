@@ -1,7 +1,7 @@
 // Run with: node tests/cache-regression.js
 async function runCacheRegressionTests(source){
   const assert=(condition,message)=>{if(!condition) throw new Error(message);};
-  const data={inventory:[{name:"Saved item",qty:42,par:5,used:0,barcode:"TEST-1"}],users:[{name:"Test",username:"test",password:"test-password",role:"Administrator",status:"Active"}]};
+  const data={inventory:[{name:"Saved item",qty:42,par:5,used:0,barcode:"TEST-1"}],users:[{name:"Test",pin:"0123",role:"Administrator",status:"Active"}]};
   const createStore=()=>{
     const values=new Map();
     return {get length(){return values.size;},key:i=>[...values.keys()][i],getItem:k=>values.get(k)??null,setItem:(k,v)=>values.set(k,v)};
@@ -19,15 +19,14 @@ async function runCacheRegressionTests(source){
     const fetch=async(url,options)=>{requests++;const request=options.body?JSON.parse(options.body):Object.fromEntries(new URL(url).searchParams);actions.push(request.action);if(offline) throw new Error("Offline");return {ok:true,text:async()=>typeof serverData==="string"?serverData:JSON.stringify(serverData)};};
     let prompts=0;
     const api=new Function("localStorage","document","window","fetch","setTimeout","clearTimeout","setInterval","AbortController","alert","prompt","URL","Blob",source+`
-      return {login,sync:syncFromGoogleSheets,apply:applyServerData,key:cacheKey,renderInventory,adjust,exportCSV,
+      return {login,sync:syncFromGoogleSheets,apply:applyServerData,key:cacheKey,renderInventory,adjust,exportCSV,changePin,
         setRole:role=>{currentSessionUser={role}},
         setSyncEnabled:enabled=>{gsSettings.enabled=enabled},
         updateName:updateItemName,updateCategory:updateItemCategory,updatePar:updateItemPar,
         snapshot:()=>({inventory,users,pending,lastSync,storageAvailable,currentSessionUser}),
         edit:()=>{gsSettings.enabled=false;inventory[0].qty=41;saveInventoryToDatabase();}};
     `)(storage,document,{addEventListener(){}},fetch,()=>1,()=>{},()=>1,class{abort(){}},message=>{throw new Error(message);},()=>{prompts++;return "99";},{createObjectURL:blob=>{downloads.push(blob.parts.join(""));return "blob:test";}},class{constructor(parts){this.parts=parts;}});
-    element("username").value="TEST";
-    element("password").value="test-password";
+    element("pin").value="0123";
     return {...api,element,actions,requests:()=>requests,prompts:()=>prompts,downloads:()=>downloads};
   }
   const storage=createStore();
@@ -35,7 +34,7 @@ async function runCacheRegressionTests(source){
   assert(first.snapshot().inventory.length===0,"Fresh device must not display demo inventory");
   await first.login();
   await first.sync(true);
-  assert(first.snapshot().currentSessionUser?.username==="test","First login must accept database credentials");
+  assert(first.snapshot().currentSessionUser?.pin==="0123","First login must accept a valid PIN");
   assert(JSON.parse(storage.getItem(first.key())).inventory[0].qty===42,"First login must persist downloaded inventory");
   first.setRole("Inventory User");
   first.renderInventory();
@@ -96,10 +95,10 @@ async function runCacheRegressionTests(source){
   const corrupt=createStore();
   corrupt.setItem(first.key(),"invalid JSON");
   assert(open(corrupt,true).snapshot().inventory.length===0,"Corrupt cache must not create demo inventory");
-  for(const serverUsers of [[],[{...data.users[0],password:"changed-password"}],[{...data.users[0],status:"Inactive"}],[{name:"test",password:"test-password",status:"Active"}]]){
+  for(const serverUsers of [[],[{...data.users[0],pin:"9876"}],[{...data.users[0],status:"Inactive"}],[{name:"test",status:"Active"}],[{...data.users[0]},{...data.users[0],name:"Duplicate"}]]){
     const attempt=open(storage,false,{...data,users:serverUsers});
     await attempt.login();
-    assert(!attempt.snapshot().currentSessionUser,"Empty, changed, inactive, or missing-username accounts must be rejected despite cached credentials");
+    assert(!attempt.snapshot().currentSessionUser,"Empty, changed, inactive, missing-PIN, or duplicate-PIN accounts must be rejected despite cached data");
     assert(attempt.actions.join() === "getData","Rejected login must not upload or create accounts");
     assert(attempt.element("loginButton").textContent==="Sign In" && !attempt.element("loginButton").disabled,"Login button must reset after rejection");
   }
@@ -116,13 +115,20 @@ async function runCacheRegressionTests(source){
     assert(attempt.actions.join()==="getData","Backend failures must not trigger uploads");
     assert(!attempt.element("loginButton").disabled,"Backend failure must allow retry");
   }
-  const changed=open(storage,false,{...data,users:[{...data.users[0],password:"changed-password"}]});
-  changed.element("password").value="changed-password";
+  const changed=open(storage,false,{...data,users:[{...data.users[0],pin:"9876"}]});
+  changed.element("pin").value="9876";
   await changed.login();
   await changed.sync(true);
-  assert(changed.snapshot().currentSessionUser?.username==="test","Updated database password must work despite an old cache");
-  assert(changed.element("password").value==="","Successful login must clear the password input");
-  return "Passed: database login, rejected stale/inactive/missing accounts, no account creation, connection failure, cache persistence/reload, pending edits, migration, and storage errors.";
+  assert(changed.snapshot().currentSessionUser?.pin==="9876","Updated database PIN must work despite an old cache");
+  assert(changed.element("pin").value==="","Successful login must clear the PIN input");
+  const legacyStorage=createStore();
+  const legacy=open(legacyStorage);
+  legacyStorage.setItem(legacy.key(),JSON.stringify({...data,users:[{name:"Test",username:"test",password:"legacy",role:"Administrator",status:"Active"}],pending:{users:true}}));
+  const legacyMigrated=open(legacyStorage);
+  await legacyMigrated.login();
+  assert(legacyMigrated.snapshot().users[0].pin==="0123" && !legacyMigrated.snapshot().pending.users,"A legacy pending credential cache must not overwrite newly migrated server PINs");
+  assert(!legacyMigrated.actions.includes("saveUsers"),"Legacy credential migration must not upload the old user schema");
+  return "Passed: PIN login, rejected invalid/duplicate/inactive accounts, no account creation, connection failure, cache persistence/reload, pending edits, legacy-cache migration, and storage errors.";
 }
 if(typeof module!=="undefined" && require.main===module){
   const fs=require("node:fs");
